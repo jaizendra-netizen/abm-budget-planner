@@ -1,0 +1,75 @@
+#!/usr/bin/env lua
+local dir = (arg[0]:match("^(.*)/bin/[^/]*$")) or "."
+package.path = dir .. "/src/?.lua;" .. package.path
+local P = require("planner")
+
+local function parse(a, from)
+  local o = {}
+  local i = from
+  while i <= #a do
+    local k = a[i]
+    if k:sub(1, 2) ~= "--" then error("unexpected argument " .. k, 0) end
+    k = k:sub(3)
+    if k == "group-budget" then o[k] = true; i = i + 1
+    else
+      local v = a[i + 1]
+      if v == nil then error("--" .. k .. " needs a value", 0) end
+      o[k] = tonumber(v)
+      if o[k] == nil then error("--" .. k .. " must be a number", 0) end
+      i = i + 2
+    end
+  end
+  return o
+end
+
+local function money(v) return string.format("$%.2f", v) end
+
+local usage = [[
+abm-budget: arithmetic for a LinkedIn ABM budget
+
+  floor    --ad-sets N [--daily 10] [--days 30]      monthly floor
+  week     --daily D | --weekly W                    busy-day and weekly ceilings
+  ads      --daily D --cpc C --clicks K              live ads one ad set can test fairly
+  result   --revenue R --spend S [--other X]         ROAS and ROI
+  daily    --daily D [--group-budget]                check against the minimum
+  audience [--members M] [--rows N]                  check audience and list size
+]]
+
+local cmd = arg[1]
+local ok, err = pcall(function()
+  if cmd == "floor" then
+    local o = parse(arg, 2)
+    print(money(P.floor(o["ad-sets"], o.daily, o.days)) .. " a month at the floor")
+  elseif cmd == "week" then
+    local o = parse(arg, 2)
+    local d = o.daily or (o.weekly and P.daily_from_week(o.weekly))
+    if not d then error("give --daily or --weekly", 0) end
+    local w = P.week(d)
+    print(string.format("daily %s | busiest single day %s | weekly ceiling %s",
+      money(w.daily), money(w.busy_day_max), money(w.week_max)))
+  elseif cmd == "ads" then
+    local o = parse(arg, 2)
+    print(P.ads(o.daily, o.cpc, o.clicks) .. " live ads")
+  elseif cmd == "result" then
+    local o = parse(arg, 2)
+    local r = P.result(o.revenue, o.spend, o.other)
+    print(string.format("ROAS %.1fx | ROI %.0f%% on cost of %s", r.roas, r.roi_pct, money(r.cost)))
+  elseif cmd == "daily" then
+    local o = parse(arg, 2)
+    local good, f = P.check_daily(o.daily, o["group-budget"])
+    print(good and ("OK: at or above the " .. money(f) .. " minimum")
+                or ("BELOW the " .. money(f) .. " minimum"))
+    if not good then os.exit(1) end
+  elseif cmd == "audience" then
+    local o = parse(arg, 2)
+    local issues = P.check_audience(o.members, o.rows)
+    if #issues == 0 then print("OK") else
+      for _, s in ipairs(issues) do print("- " .. s) end
+      os.exit(1)
+    end
+  else
+    io.write(usage)
+    if cmd and cmd ~= "help" then os.exit(2) end
+  end
+end)
+if not ok then io.stderr:write("error: " .. tostring(err) .. "\n"); os.exit(2) end
