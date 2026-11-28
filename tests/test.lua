@@ -1,5 +1,5 @@
 package.path = "src/?.lua;" .. package.path
-local P = require("planner")
+local P = require("abm_budget_planner")
 local n = 0
 local function eq(a, b, msg)
   n = n + 1

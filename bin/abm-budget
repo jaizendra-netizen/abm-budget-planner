@@ -1,7 +1,7 @@
 #!/usr/bin/env lua
 local dir = (arg[0]:match("^(.*)/bin/[^/]*$")) or "."
 package.path = dir .. "/src/?.lua;" .. package.path
-local P = require("planner")
+local P = require("abm_budget_planner")
 
 local function parse(a, from)
   local o = {}
