@@ -1,0 +1,10 @@
+{
+  "name": "abm-budget-planner",
+  "description": "Lua CLI for LinkedIn ABM budget arithmetic: monthly floor, busy-day and weekly ceilings, fair ad count per ad set, ROAS and ROI, and audience size checks.",
+  "sidebar": [
+    {
+      "title": "Overview",
+      "href": "/"
+    }
+  ]
+}
